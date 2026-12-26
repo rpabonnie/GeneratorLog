@@ -16,7 +16,7 @@ export function LoginPage() {
 
     try {
       await api.loginUser(email, password);
-      window.location.href = '/profile';
+      window.location.replace('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sign in');
       setLoading(false);

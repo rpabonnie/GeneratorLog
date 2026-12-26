@@ -104,6 +104,38 @@ test.describe('Generator Logs', () => {
     await expect(page.locator('.empty-state')).toBeVisible({ timeout: 5000 });
   });
 
+  test('keeps both row actions inside the Run Log on narrow phones', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#startTime', '2026-12-17T16:00');
+    await page.fill('#endTime', '2026-12-17T17:44');
+    await page.getByRole('button', { name: 'Add Entry' }).click();
+    await expect(page.locator('.log-row')).toHaveCount(1);
+
+    const table = page.locator('.logs-table-wrapper');
+    const edit = table.getByRole('button', { name: 'Edit', exact: true });
+    const remove = table.getByRole('button', { name: 'Delete', exact: true });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const tableBox = (await table.boundingBox())!;
+      for (const action of [edit, remove]) {
+        const box = (await action.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(tableBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(Math.min(width, tableBox.x + tableBox.width));
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await edit.click();
+    await expect(page.getByRole('button', { name: 'Save Changes' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    const confirmation = page.waitForEvent('dialog').then(async dialog => {
+      expect(dialog.type()).toBe('confirm');
+      await dialog.dismiss();
+    });
+    await Promise.all([confirmation, remove.click()]);
+    await expect(page.locator('.log-row')).toHaveCount(1);
+  });
+
   test('requires authentication to view logs', async ({ page }) => {
     // Log out
     await page.click('.nav-logout');

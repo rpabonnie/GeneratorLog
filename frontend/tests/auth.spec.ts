@@ -28,7 +28,7 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL('/profile');
   });
 
-  test('login with valid credentials redirects to profile', async ({ page }) => {
+  test('login with valid credentials opens the dashboard', async ({ page }) => {
     const email = uniqueEmail('login-happy');
     await enroll(page, email);
     await page.click('button:has-text("Sign Out")');
@@ -37,7 +37,8 @@ test.describe('Authentication', () => {
     await page.fill('#email', email);
     await page.fill('#password', PASSWORD);
     await page.click('button[type="submit"]');
-    await expect(page).toHaveURL('/profile');
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
   });
 
   test('logout redirects to login', async ({ page }) => {

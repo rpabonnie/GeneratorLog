@@ -193,19 +193,15 @@ export function GeneratorLogsPage() {
                         <td>{formatDateTime(log.startTime)}</td>
                         <td>{formatDateTime(log.endTime)}</td>
                         <td>{formatDuration(log.durationHours)}</td>
-                        <td className="log-row-actions">
-                          <button
-                            onClick={() => handleEditClick(log)}
-                            className="edit-log-button"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleDelete(log)}
-                            className="delete-log-button"
-                          >
-                            Delete
-                          </button>
+                        <td>
+                          <div className="log-row-actions">
+                            <button type="button" onClick={() => handleEditClick(log)} className="edit-log-button">
+                              Edit
+                            </button>
+                            <button type="button" onClick={() => handleDelete(log)} className="delete-log-button">
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
