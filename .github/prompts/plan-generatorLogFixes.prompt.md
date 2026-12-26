@@ -1,3 +1,5 @@
+> **Historical plan:** The automatic Shortcut import, QR code, and download tasks below are superseded. GeneratorLog supports manual setup only.
+
 ## Plan: Fix Dashboard, Links, Auth, Theme
 
 We will update the months-left gauge to use installedAt when no last oil change date exists, ensure QR/deep-link/shortcut downloads use the Azure public base URL and embed the current API key into the shortcut file, add a manual download button, implement both logged-in password change and email-based password reset, and refresh branding + theme colors to the requested washed green palette. This touches frontend UI, backend shortcut generation, config, auth routes, and DB migrations. We will keep dependencies minimal and align API_BASE_URL with the Azure URL while keeping VITE_API_URL consistent.

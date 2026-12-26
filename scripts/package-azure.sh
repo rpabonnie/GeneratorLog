@@ -29,10 +29,12 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd -- "$root"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-pnpm build
+# Compile into fresh staging so removed source files cannot leave old JS in the ZIP.
+pnpm --filter generatorlog-backend exec tsc --outDir "$stage/backend-dist"
+pnpm --filter frontend run build
 pnpm --filter generatorlog-backend deploy --prod --ignore-scripts --node-linker hoisted "$stage/api"
 pnpm --filter generatorlog-azure-frontend deploy --prod --ignore-scripts --node-linker hoisted "$stage/web"
-cp -R backend/dist "$stage/api/dist"
+cp -R "$stage/backend-dist" "$stage/api/dist"
 cp -R frontend/dist "$stage/web/dist"
 node --input-type=module - "$stage/web/dist/serve.json" <<'JS'
 import { readFileSync, writeFileSync } from 'node:fs';

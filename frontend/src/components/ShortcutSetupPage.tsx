@@ -8,7 +8,6 @@ interface ShortcutInfo {
   name: string | null;
   hint: string;
   apiEndpoint: string;
-  shortcutFileUrl: string;
 }
 
 export function ShortcutSetupPage() {
@@ -67,7 +66,7 @@ export function ShortcutSetupPage() {
       <div className="shortcut-setup-content">
         <h1>iOS Shortcut Setup</h1>
         <p className="setup-subtitle">
-          Set up your iPhone to toggle your generator with a single tap
+          Create a shortcut manually to start or stop the generator timer.
         </p>
 
         <div className="setup-info-box">
@@ -75,37 +74,11 @@ export function ShortcutSetupPage() {
           <p className="hint">Key hint: {info.hint}</p>
         </div>
 
-        <div className="setup-section setup-import-section">
-          <h3>Quick Import (Recommended)</h3>
-          <p>
-            Tap the button below on your iPhone to import a pre-configured Shortcut directly into the Shortcuts app.
-            Your API key is already included in the shortcut.
-          </p>
-          <p><strong>Note:</strong> Apple blocks importing shortcuts created by third party apps. I've leaved the functionality as a concept demo.</p>
-          <div className="import-actions">
-            <a
-              href={`shortcuts://import-workflow?url=${encodeURIComponent(info.shortcutFileUrl)}`}
-              className="btn-import"
-            >
-              Import Shortcut on iPhone
-            </a>
-            <a href={info.shortcutFileUrl} download className="btn-download">
-              Download .shortcut File
-            </a>
-          </div>
-          <p className="import-note">
-            The "Import" button only works when opened on an iPhone. Use "Download" to transfer the file manually.
-          </p>
-        </div>
-
-        <details className="manual-steps-toggle">
-          <summary>Manual Setup (step-by-step instructions)</summary>
-
         <div className="setup-section">
           <h3>Step 1: Create a New Shortcut</h3>
           <ol>
             <li>Open the <strong>Shortcuts</strong> app on your iPhone</li>
-            <li>Tap the <strong>+</strong> button to create a new shortcut</li>
+            <li>Tap <strong>+</strong> to create a new shortcut</li>
             <li>Tap <strong>Add Action</strong></li>
           </ol>
         </div>
@@ -164,7 +137,7 @@ export function ShortcutSetupPage() {
             <li>on the key write <strong>"status"</strong> to get the status of the generator</li>
           </ol>
         </div>
-         <div className="setup-section">
+        <div className="setup-section">
           <h3>Step 6: Add Show Content Action</h3>
           <ol>
             <li>Search for <strong>"Show Content"</strong> and add it</li>
@@ -173,7 +146,7 @@ export function ShortcutSetupPage() {
           </ol>
         </div>
         <div className="setup-section">
-          <h3>Step 5: Name and Save</h3>
+          <h3>Step 7: Name and Save</h3>
           <ol>
             <li>Tap <strong>Done</strong></li>
             <li>Give your shortcut a name like "Toggle Generator"</li>
@@ -182,7 +155,7 @@ export function ShortcutSetupPage() {
         </div>
 
         <div className="setup-section">
-          <h3>Step 6: Test Your Shortcut</h3>
+          <h3>Step 8: Test Your Shortcut</h3>
           <ol>
             <li>Run your new shortcut</li>
             <li>You should see a result like:</li>
@@ -195,8 +168,6 @@ export function ShortcutSetupPage() {
             <pre>{`"stopped"`}</pre>
           </div>
         </div>
-
-        </details>
 
         <div className="setup-actions">
           <button onClick={() => navigate('/api-keys')} className="btn-primary">
