@@ -1,23 +1,23 @@
 # Backend Dockerfile (build context: repo root)
-FROM node:22-alpine AS builder
-RUN corepack enable && corepack prepare pnpm@10.29.3 --activate
+FROM node:22.24.0-alpine AS builder
+RUN corepack enable
 
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
+COPY deployment/azure-frontend/package.json ./deployment/azure-frontend/
 RUN pnpm install --frozen-lockfile --filter generatorlog-backend
 
 COPY backend/ ./backend/
 RUN pnpm --filter generatorlog-backend run build
 
-# Install production-only flat node_modules in an isolated dir (avoids workspace hoisting to repo root)
-RUN rm -rf /tmp/prod && mkdir /tmp/prod && \
-    cp backend/package.json /tmp/prod/ && \
-    cd /tmp/prod && npm install --omit=dev --ignore-scripts
+# Reuse workspace resolutions for production, including advisory overrides.
+RUN pnpm --filter generatorlog-backend deploy --prod --ignore-scripts --node-linker hoisted /tmp/prod
 
 # Production image
-FROM node:22-alpine AS runner
+FROM node:22.24.0-alpine AS runner
 ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nodejs && \

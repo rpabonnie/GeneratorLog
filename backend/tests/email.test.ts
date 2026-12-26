@@ -30,6 +30,7 @@ describe('Email Routes', () => {
 
     const db = getDb();
     await db.delete(schema.usageLogs).execute();
+    await db.delete(schema.apiKeys).execute();
     await db.delete(schema.generators).execute();
     await db.delete(schema.sessions).execute();
     await db.delete(schema.users).execute();

@@ -1,11 +1,13 @@
 # Frontend Dockerfile (build context: repo root)
-FROM node:22-alpine AS builder
-RUN corepack enable && corepack prepare pnpm@10.29.3 --activate
+FROM node:22.24.0-alpine AS builder
+RUN corepack enable
 
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
+COPY deployment/azure-frontend/package.json ./deployment/azure-frontend/
 RUN pnpm install --frozen-lockfile --filter frontend
 
 COPY frontend/ ./frontend/

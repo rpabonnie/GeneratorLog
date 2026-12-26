@@ -29,6 +29,7 @@ test.describe('Dashboard', () => {
 
   test('redirects unauthenticated users to login', async ({ page }) => {
     await page.click('.nav-logout');
+    await expect(page).toHaveURL('/login');
     await page.goto('/');
     await expect(page).toHaveURL('/login');
   });

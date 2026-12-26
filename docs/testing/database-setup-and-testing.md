@@ -499,6 +499,10 @@ After successful testing:
 
 2. **Run unit tests**:
    ```bash
+   # Create and migrate a separate generatorlog_test database first.
+   # Tests clear its tables; never point this URL at an app database.
+   export DATABASE_URL=postgresql://generatorlog:password@127.0.0.1:5432/generatorlog_test
+   unset SMTP_HOST
    pnpm test         # Run once
    pnpm test:watch   # Watch mode
    ```
