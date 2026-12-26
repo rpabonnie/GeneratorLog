@@ -33,7 +33,7 @@ Choose your deployment method:
 ## Features
 
 - ✅ API endpoint for starting/stopping generator tracking (API key authenticated)
-- ✅ iOS Shortcuts integration for quick access via iPhone (see [iOS Shortcuts limitations](#ios-shortcuts-limitations))
+- ✅ Manual iPhone Shortcut setup (see [iOS Shortcuts](#ios-shortcuts))
 - ✅ Web dashboard for configuration and usage tracking
 - ✅ Multi-user support (multiple users, each with their own generator)
 - ✅ Automated email maintenance reminders
@@ -324,22 +324,21 @@ For detailed API documentation, see [backend/README.md](backend/README.md).
 
 ---
 
-## iOS Shortcuts Limitations
+## iOS Shortcuts
 
-**Important Note on iOS Shortcuts Integration:**
+GeneratorLog does not generate or download Shortcut files. Shortcuts you already
+configured can keep using the same endpoint and API key.
 
-Importing unsigned shortcut files into the iPhone's Shortcuts app is blocked by Apple's security policies. Apple requires shortcuts to be shared via iCloud links to ensure code signing and verification.
-
-Our implementation currently embeds the API key directly in the shortcut file for user convenience, bypassing the need for manual configuration. However, properly signing these files would require implementing this application as a native iOS app with Apple Developer Program enrollment.
-
-**Current Status:**
-- ✅ Shortcut file generation works
-- ✅ API integration is functional
-- ⚠️ **Limitation**: Users must manually trust unsigned shortcuts or use iCloud-shared shortcuts
-- 📋 **Future**: May be revisited if native iOS app implementation becomes feasible
-
-**Workaround:**
-Users can manually create shortcuts in the Shortcuts app using the "Get Contents of URL" action pointing to `/api/generator/toggle` with their API key in the `x-api-key` header.
+1. Sign in to GeneratorLog. Under **API Keys**, create a key if you don't already
+   have one. Save it privately when it's shown; don't reset a working key just to
+   see the instructions.
+2. Select **Setup Instructions** next to your key and copy the timer URL.
+3. In Apple's **Shortcuts** app, create a shortcut and add **Get Contents of URL**.
+   Paste the timer URL, set **Method** to **POST**, and add the **x-api-key**
+   header with your saved key.
+4. Save and try the shortcut. The result's `status` is `started` or `stopped`,
+   depending on the timer's previous state. It logs runtime and does not
+   physically control the generator.
 
 ---
 
@@ -478,7 +477,6 @@ Ray Pabonnie
 - [ ] Email notification service
 
 ### 📋 Planned
-- [ ] iOS Shortcuts integration
 - [ ] OAuth2 for web interface
 - [ ] User management endpoints
 - [ ] Generator usage analytics

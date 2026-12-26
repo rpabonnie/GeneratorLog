@@ -23,7 +23,7 @@ It is not yet cut as a numbered release.
   password-reset page, and a run-history bar chart.
 - **Responsive design** with multi-breakpoint support and a mobile hamburger navigation; terminal
   visual theme, favicon, and logos; hours/minutes usage formatting.
-- **QR code + iOS Shortcut import** for API keys, so an iPhone button can call the toggle endpoint.
+- Manual setup instructions for using an iPhone Shortcut with the timer API.
 - **Email notifications** via nodemailer + Brevo SMTP: maintenance and stop-event alerts, plus a
   maintenance check triggered on settings update and login. SMTP transporter verification at
   startup.
@@ -41,6 +41,8 @@ It is not yet cut as a numbered release.
   snapshot files un-ignored.
 
 ### Removed
+- Unsigned Shortcut downloads, import QR codes, and their signed URLs. Existing
+  API keys and the timer endpoint still work. New keys are stored by hash only.
 - GitHub Actions deployment workflow (deployment is now a documented manual zip-deploy).
 - Development seed script.
 - Unused `@fastify/static` dependency (was never imported; see Security).
@@ -51,11 +53,15 @@ It is not yet cut as a numbered release.
   without a paid custom domain.
 
 ### Fixed
+- Preserve local start and end times when editing a generator run log.
 - Oil-change alert bugs: acting on stale generator data, and timezone inconsistency in
   months-since calculations.
 - RunBarChart constrained to prevent oversized rendering; SVG viewBox/height corrections.
 
 ### Security
+- Refresh production and development dependencies and apply scoped fixes for
+  transitive advisories. Azure deployment archives now reuse the audited workspace
+  lockfile, and integration tests require a disposable local database.
 - **Dependency vulnerability remediation (2026-07-24)**: cleared 12 advisories (8 high, 4 moderate)
   reported by `pnpm audit`. Removed unused `@fastify/static` (eliminated its Authorization-Bypass
   and path-traversal advisories plus a transitive `brace-expansion` DoS); upgraded `fastify`

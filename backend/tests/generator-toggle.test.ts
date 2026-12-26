@@ -97,6 +97,18 @@ describe('Generator Toggle Endpoint', () => {
     expect(body.startTime).toBeDefined();
   });
 
+  it('continues to accept an existing key from before Shortcut downloads were removed', async () => {
+    // Only this test's isolated fixture is present. The old ciphertext is not used.
+    await getDb().update(schema.apiKeys).set({ encryptedKey: 'legacy fixture' });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/generator/toggle',
+      headers: { 'x-api-key': testApiKey },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ status: 'started', isRunning: true });
+  });
+
   it('stops a generator that is running', async () => {
     // Start the generator
     await app.inject({

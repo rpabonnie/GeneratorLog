@@ -12,10 +12,6 @@ export function ApiKeysPage() {
   const [newKeyName, setNewKeyName] = useState('');
   const [showNewKeyModal, setShowNewKeyModal] = useState(false);
   const [newKey, setNewKey] = useState<ApiKey | null>(null);
-  const [qrCode, setQrCode] = useState<string>('');
-  const [shortcutFileUrl, setShortcutFileUrl] = useState<string>('');
-  const [showQrModal, setShowQrModal] = useState(false);
-  const [selectedKeyId, setSelectedKeyId] = useState<number | null>(null);
 
   const loadApiKeys = async () => {
     try {
@@ -42,29 +38,11 @@ export function ApiKeysPage() {
       const created = await api.createApiKey(newKeyName.trim());
       setNewKey(created);
 
-      // Fetch QR code for the new key
-      const qrData = await api.getApiKeyQRCode(created.id);
-      setQrCode(qrData.qrCode);
-      setShortcutFileUrl(qrData.shortcutFileUrl);
-      setSelectedKeyId(created.id);
-
       setShowNewKeyModal(true);
       setNewKeyName('');
       await loadApiKeys();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create API key');
-    }
-  };
-
-  const handleShowQR = async (keyId: number) => {
-    try {
-      const qrData = await api.getApiKeyQRCode(keyId);
-      setQrCode(qrData.qrCode);
-      setShortcutFileUrl(qrData.shortcutFileUrl);
-      setSelectedKeyId(keyId);
-      setShowQrModal(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load QR code');
     }
   };
 
@@ -156,9 +134,6 @@ export function ApiKeysPage() {
                   )}
                 </div>
                 <div className="key-actions">
-                  <button onClick={() => handleShowQR(key.id)} className="qr-button">
-                    View QR Code
-                  </button>
                   <button onClick={() => handleViewInstructions(key.id)} className="instructions-button">
                     Setup Instructions
                   </button>
@@ -189,16 +164,12 @@ export function ApiKeysPage() {
               </div>
               {newKey.name && <p className="key-name-display">Name: {newKey.name}</p>}
 
-              {qrCode && (
-                <div className="qr-section">
-                  <h3>Import iOS Shortcut</h3>
-                  <p>Scan with your iPhone to import a pre-configured Shortcut in one tap. The API key is already embedded.</p>
-                  <img src={qrCode} alt="QR Code for Shortcut import" className="qr-code-img" />
-                  <button onClick={() => selectedKeyId && handleViewInstructions(selectedKeyId)} className="link-button">
-                    Manual Setup Instructions
-                  </button>
-                </div>
-              )}
+              <button
+                onClick={() => handleViewInstructions(newKey.id)}
+                className="link-button"
+              >
+                Manual Setup Instructions
+              </button>
 
               <button onClick={closeModal} className="close-button">
                 I've Saved the Key
@@ -207,26 +178,6 @@ export function ApiKeysPage() {
           </div>
         )}
 
-        {showQrModal && selectedKeyId && (
-          <div className="modal-overlay" onClick={() => setShowQrModal(false)}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <h2>Import iOS Shortcut</h2>
-              <p>Scan with your iPhone to import a pre-configured Shortcut directly into the Shortcuts app. The API key is already embedded.</p>
-              {qrCode && <img src={qrCode} alt="QR Code for Shortcut import" className="qr-code-img" />}
-              <div className="qr-actions">
-                      <a href={shortcutFileUrl} download className="link-button" style={{width:'555px'}}>
-                  Download Shortcut File
-                </a>
-                <button onClick={() => handleViewInstructions(selectedKeyId)} className="link-button">
-                  Manual Setup Instructions
-                </button>
-              </div>
-              <button onClick={() => setShowQrModal(false)} className="close-button">
-                Close
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

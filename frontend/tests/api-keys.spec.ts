@@ -74,6 +74,20 @@ test.describe('API Keys', () => {
     expect(newKey).not.toBe(originalKey);
   });
 
+  test('shows manual iPhone setup without download or import options', async ({ page }) => {
+    await page.fill('.key-name-input', 'iPhone key');
+    await page.getByRole('button', { name: 'Create New API Key' }).click();
+    const modal = page.locator('.modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(/Import iOS Shortcut|Download Shortcut File/)).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Manual Setup Instructions' }).click();
+
+    await expect(page.getByRole('heading', { name: 'iOS Shortcut Setup' })).toBeVisible();
+    await expect(page.getByText(/\/api\/generator\/toggle$/)).toBeVisible();
+    await expect(page.getByText('x-api-key', { exact: true })).toBeVisible();
+    await expect(page.locator('.shortcut-setup-content').getByRole('link', { name: /import|download/i })).toHaveCount(0);
+  });
+
   test('create key with empty name shows error', async ({ page }) => {
     await page.click('button:has-text("Create New API Key")');
     await expect(page.locator('.error-message')).toBeVisible();

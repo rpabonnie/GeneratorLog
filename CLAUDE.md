@@ -83,7 +83,7 @@ SESSION_SECRET=random-secret-key
 ### Key Technical Questions to Address
 - ~~Database persistence strategy outside Docker containers~~ ✅ RESOLVED (PostgreSQL, see ADR 0002)
 - ~~Single vs multi-container Docker architecture~~ ✅ RESOLVED (Single container + managed DB)
-- iOS Shortcuts file generation and import methods (QR code?)
+- iOS Shortcuts are configured manually; do not bring back downloadable Shortcut files or import QR codes.
 - OAuth2 implementation approach
 
 ## Repository Status

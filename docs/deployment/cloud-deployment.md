@@ -36,20 +36,23 @@ This guide covers deploying GeneratorLog to Microsoft Azure using the free tier 
 Condensed checklist for routine re-deploys once infrastructure exists. Full details: backend in
 [Step 4](#step-4-deploy-backend-to-generatorlog-api), frontend in [Step 5](#step-5-deploy-frontend-to-generatorlog).
 
-**Backend** (`generatorlog-api`):
-1. `CI=true pnpm install` (repo root)
-2. Build: `backend/node_modules/.bin/tsc -p backend/tsconfig.json` → `backend/dist/`
-3. Stage flat deps: copy `backend/package.json` + `backend/dist/` to a clean staging dir, add `.npmrc` with `node-linker=hoisted`, run `CI=true pnpm install --prod --dir <staging>` (pnpm symlinks break on Azure otherwise)
-4. Zip `dist/ node_modules/ package.json` (exclude `*.map`)
-5. `az webapp deploy --resource-group generatorlog-rg --name generatorlog-api --src-path <zip> --type zip`
-6. Verify: `curl https://generatorlog-api.azurewebsites.net/health` → `{"status":"ok",...}`
+Build both archives from the repository root, with the Node version in `.node-version` and
+the pnpm version in `package.json`:
 
-**Frontend** (`generatorlog`):
-1. Build with the backend URL baked in: `VITE_API_URL=https://generatorlog-api.azurewebsites.net pnpm --dir frontend run build`
-2. Stage `dist/` + minimal `package.json` (with `serve` dependency) + hoisted install
-3. Zip `dist/ node_modules/ package.json`
-4. `az webapp deploy --resource-group generatorlog-rg --name generatorlog --src-path <zip> --type zip`
-5. Verify: `https://generatorlog.azurewebsites.net/` returns 200 and shows the login page
+```bash
+pnpm install --frozen-lockfile --ignore-scripts
+VITE_API_URL=https://generatorlog-api.azurewebsites.net scripts/package-azure.sh /tmp/generatorlog-release
+```
+
+The packaging script does not contact Azure. It uses the workspace lockfile for the
+backend and static frontend server rather than resolving a separate dependency tree.
+Keep the previous verified archives available for rollback.
+
+**Backend** (`generatorlog-api`): deploy `generatorlog-api.zip` using Step 4 and
+verify `/health`.
+
+**Frontend** (`generatorlog`): deploy `generatorlog-web.zip` using Step 5 and
+verify that the login page and a direct SPA route load.
 
 **Notes**:
 - Deploy backend before frontend when an API change is involved.
@@ -233,36 +236,17 @@ az webapp config set \
 
 #### Build and Deploy Backend Code (Zip Deploy)
 
-App Service runs Node.js directly (not Docker). The backend must be built locally and deployed as a zip. pnpm uses symlinks internally — if you zip `node_modules` directly they break on Azure. The fix is to install into a clean staging directory with `node-linker=hoisted`:
+App Service runs Node.js directly (not Docker). Build the archives as described in
+[Publishing Sequence](#publishing-sequence-quick-reference). The archives contain
+prebuilt files and flattened production dependencies; leave server-side builds disabled.
+
+Only after release approval, deploy the backend archive:
 
 ```bash
-# From the repo root
-
-# 1. Install all deps (needed for tsc)
-CI=true pnpm install
-
-# 2. Build TypeScript
-backend/node_modules/.bin/tsc -p backend/tsconfig.json
-# Or: pnpm --dir backend run build  (if tsc is in PATH)
-
-# 3. Create staging dir with flat node_modules (no pnpm symlinks)
-rm -rf /tmp/generatorlog-staging
-mkdir /tmp/generatorlog-staging
-cp backend/package.json /tmp/generatorlog-staging/
-cp -r backend/dist /tmp/generatorlog-staging/
-echo "node-linker=hoisted" > /tmp/generatorlog-staging/.npmrc
-CI=true pnpm install --prod --dir /tmp/generatorlog-staging
-
-# 4. Zip (exclude source maps to reduce size)
-cd /tmp/generatorlog-staging
-zip -r /tmp/generatorlog-deploy.zip dist/ node_modules/ package.json -x "*.map"
-cd -
-
-# 5. Deploy
 az webapp deploy \
   --resource-group generatorlog-rg \
   --name generatorlog-api \
-  --src-path /tmp/generatorlog-deploy.zip \
+  --src-path /tmp/generatorlog-release/generatorlog-api.zip \
   --type zip
 ```
 
@@ -299,55 +283,16 @@ az webapp config set \
   --startup-file "node_modules/.bin/serve -s dist"
 ```
 
-#### Build the Frontend
-
-The frontend must be built with the backend URL injected at build time:
-
-```bash
-VITE_API_URL=https://generatorlog-api.azurewebsites.net \
-  pnpm --dir frontend run build
-# Output: frontend/dist/
-```
-
-`VITE_API_URL` is consumed in `frontend/src/utils/api.ts` as `import.meta.env.VITE_API_URL`. If your App Service names differ, replace the URL above.
-
 #### Package and Deploy Frontend
 
+Use the frontend archive from [Publishing Sequence](#publishing-sequence-quick-reference).
+`VITE_API_URL` is baked into the build; change it before packaging if the API host differs.
+
 ```bash
-# 1. Create staging directory
-rm -rf /tmp/generatorlog-frontend-staging
-mkdir /tmp/generatorlog-frontend-staging
-cp -r frontend/dist /tmp/generatorlog-frontend-staging/
-
-# 2. Create minimal package.json with serve dependency
-cat > /tmp/generatorlog-frontend-staging/package.json << 'EOF'
-{
-  "name": "generatorlog-frontend",
-  "version": "1.0.0",
-  "scripts": {
-    "start": "serve -s dist"
-  },
-  "dependencies": {
-    "serve": "^14.2.4"
-  }
-}
-EOF
-
-# 3. Install serve with flat node_modules
-cd /tmp/generatorlog-frontend-staging
-echo "node-linker=hoisted" > .npmrc
-CI=true pnpm install --prod
-cd -
-
-# 4. Zip and deploy
-cd /tmp/generatorlog-frontend-staging
-zip -r /tmp/generatorlog-frontend-deploy.zip dist/ node_modules/ package.json
-cd -
-
 az webapp deploy \
   --resource-group generatorlog-rg \
   --name generatorlog \
-  --src-path /tmp/generatorlog-frontend-deploy.zip \
+  --src-path /tmp/generatorlog-release/generatorlog-web.zip \
   --type zip
 ```
 

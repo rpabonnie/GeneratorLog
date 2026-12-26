@@ -22,6 +22,8 @@ async function enrollLoginAndCreateGenerator(page: Page, email: string) {
 }
 
 test.describe('Generator Logs', () => {
+  test.use({ timezoneId: 'America/Puerto_Rico' });
+
   test.beforeEach(async ({ page }) => {
     await enrollLoginAndCreateGenerator(page, uniqueEmail('logs'));
     await page.goto('/logs');
@@ -37,7 +39,7 @@ test.describe('Generator Logs', () => {
     await page.click('button:has-text("Add Entry")');
 
     await expect(page.locator('.log-row')).toHaveCount(1, { timeout: 5000 });
-    await expect(page.locator('.log-row')).toContainText('2.5');
+    await expect(page.locator('.log-row td').nth(2)).toHaveText('2hr 30min');
   });
 
   test('creates a log entry with only start time', async ({ page }) => {
@@ -65,10 +67,12 @@ test.describe('Generator Logs', () => {
     await page.click('.edit-log-button');
     await expect(page.locator('button:has-text("Save Changes")')).toBeVisible();
 
+    await expect(page.locator('#startTime')).toHaveValue('2026-01-01T10:00');
+    await expect(page.locator('#endTime')).toHaveValue('2026-01-01T12:00');
     await page.fill('#endTime', '2026-01-01T14:00');
     await page.click('button:has-text("Save Changes")');
 
-    await expect(page.locator('.log-row')).toContainText('4');
+    await expect(page.locator('.log-row td').nth(2)).toHaveText('4hr');
   });
 
   test('cancels editing restores list view', async ({ page }) => {
@@ -103,6 +107,7 @@ test.describe('Generator Logs', () => {
   test('requires authentication to view logs', async ({ page }) => {
     // Log out
     await page.click('.nav-logout');
+    await expect(page).toHaveURL('/login');
     await page.goto('/logs');
     await expect(page).toHaveURL('/login');
   });

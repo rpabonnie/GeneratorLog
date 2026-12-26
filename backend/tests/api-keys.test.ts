@@ -289,91 +289,23 @@ describe('API Key Routes', () => {
     });
   });
 
-  describe('GET /api/api-keys/:id/qrcode', () => {
-    it('should return QR code data URL and setup URL', async () => {
-      const createResponse = await app.inject({
-        method: 'POST',
-        url: '/api/api-keys',
-        headers: { cookie: testCookie },
-        payload: { name: 'QR Test Key' },
-      });
-      const apiKey = JSON.parse(createResponse.body);
-
-      const response = await app.inject({
-        method: 'GET',
-        url: `/api/api-keys/${apiKey.id}/qrcode`,
-        headers: { cookie: testCookie },
-      });
-
-      expect(response.statusCode).toBe(200);
-      const body = JSON.parse(response.body);
-      expect(body.qrCode).toBeDefined();
-      expect(body.qrCode).toMatch(/^data:image\/png;base64,/);
-      expect(body.shortcutFileUrl).toBeDefined();
-      expect(body.shortcutFileUrl).toContain(`/api/api-keys/${apiKey.id}/shortcut-file`);
+  it.each(['shortcut-file', 'qrcode'])('does not serve the retired %s route', async (route) => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/api-keys',
+      headers: { cookie: testCookie },
+      payload: { name: 'Manual key' },
     });
-
-    it('should prevent accessing another users API key QR code', async () => {
-      const createResponse = await app.inject({
-        method: 'POST',
-        url: '/api/api-keys',
-        headers: { cookie: testCookie },
-        payload: { name: 'User 1 Key' },
-      });
-      const apiKey = JSON.parse(createResponse.body);
-
-      await app.inject({
-        method: 'POST',
-        url: '/api/auth/enroll',
-        payload: { email: 'user2@example.com', password: TEST_PASSWORD },
-      });
-      const user2Cookie = await loginAs(app, 'user2@example.com');
-
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json();
+    for (const headers of [{}, { cookie: testCookie }]) {
       const response = await app.inject({
         method: 'GET',
-        url: `/api/api-keys/${apiKey.id}/qrcode`,
-        headers: { cookie: user2Cookie },
+        url: `/api/api-keys/${id}/${route}`,
+        headers,
       });
       expect(response.statusCode).toBe(404);
-    });
-
-    it('should return 401 without authentication', async () => {
-      const response = await app.inject({
-        method: 'GET',
-        url: '/api/api-keys/1/qrcode',
-      });
-      expect(response.statusCode).toBe(401);
-    });
-
-    it('should enforce rate limiting on QR code generation', async () => {
-      const createResponse = await app.inject({
-        method: 'POST',
-        url: '/api/api-keys',
-        headers: { cookie: testCookie },
-        payload: { name: 'Rate Limit Test Key' },
-      });
-      const apiKey = JSON.parse(createResponse.body);
-
-      // First request should succeed — fixed IP so both requests share a window
-      const response1 = await app.inject({
-        method: 'GET',
-        url: `/api/api-keys/${apiKey.id}/qrcode`,
-        headers: { cookie: testCookie },
-        remoteAddress: '10.200.0.1',
-      });
-      expect(response1.statusCode).toBe(200);
-
-      // Second request should be rate limited
-      const response2 = await app.inject({
-        method: 'GET',
-        url: `/api/api-keys/${apiKey.id}/qrcode`,
-        headers: { cookie: testCookie },
-        remoteAddress: '10.200.0.1',
-      });
-      expect(response2.statusCode).toBe(429);
-      const body = JSON.parse(response2.body);
-      expect(body.error).toContain('rate limit');
-    });
+    }
   });
 
   describe('GET /api/api-keys/:id/shortcut-info', () => {
@@ -399,8 +331,9 @@ describe('API Key Routes', () => {
       expect(body.hint).toMatch(/^gl_\.\.\./);
       expect(body.apiEndpoint).toBeDefined();
       expect(body.apiEndpoint).toContain('/api/generator/toggle');
-      // Ensure raw key is not exposed
-      expect(body.key).toBeUndefined();
+      expect(Object.keys(body).sort()).toEqual(['apiEndpoint', 'hint', 'id', 'name']);
+      const [stored] = await getDb().select().from(schema.apiKeys);
+      expect(stored.encryptedKey).toBeNull();
     });
 
     it('should prevent accessing another users API key info', async () => {
