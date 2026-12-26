@@ -1,0 +1,66 @@
+name: GeneratorLog Azure production
+
+on:
+  # The first release queues when this workflow is added to main.
+  # Ordinary app commits do not queue a deployment.
+  push:
+    branches: [main]
+    paths: [.github/workflows/azure-production.yml]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish to both production apps (off = check Azure access and readiness only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generatorlog-azure-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    if: github.ref == 'refs/heads/main' && github.repository == 'rpabonnie/GeneratorLog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    environment:
+      name: azure-production
+      url: https://generatorlog.azurewebsites.net
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      VITE_API_URL: https://generatorlog-api.azurewebsites.net
+      DO_DEPLOY: ${{ github.event_name == 'push' || inputs.deploy }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build lockfile-pinned ZIPs
+        if: env.DO_DEPLOY == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm audit --prod
+          scripts/package-azure.sh "$RUNNER_TEMP/generatorlog-release"
+          unzip -tq "$RUNNER_TEMP/generatorlog-release/generatorlog-api.zip"
+          unzip -tq "$RUNNER_TEMP/generatorlog-release/generatorlog-web.zip"
+
+      - uses: Azure/login@f5d393ae46f8fde4be8b75f32e3fc50e654ad0ca # v3.0.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate Azure, publish, and verify
+        shell: bash
+        run: bash scripts/deploy-azure.sh

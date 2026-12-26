@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Run only in the approved azure-production job. No resource or DB changes.
+set -euo pipefail
+umask 077
+
+rg=generatorlog-rg
+api=generatorlog-api
+web=generatorlog
+api_url=https://generatorlog-api.azurewebsites.net
+web_url=https://generatorlog.azurewebsites.net
+release="${RUNNER_TEMP:?}/generatorlog-release"
+
+# Inspect only application identity, start configuration, and Key Vault reference
+# status. Never retrieve secret values or publish credentials.
+for app in "$api" "$web"; do
+  plan=$(az webapp show -g "$rg" -n "$app" --query serverFarmId -o tsv --only-show-errors)
+  [[ "${plan##*/}" == generatorlog-plan ]] || { echo "Unexpected plan for $app"; exit 1; }
+  host=$(az webapp show -g "$rg" -n "$app" --query defaultHostName -o tsv --only-show-errors)
+  [[ "$host" == "$app.azurewebsites.net" ]] || { echo "Unexpected hostname for $app"; exit 1; }
+done
+api_id=$(az webapp show -g "$rg" -n "$api" --query id -o tsv --only-show-errors)
+secret_status=$(az rest --method get \
+  --url "https://management.azure.com${api_id}/config/configreferences/appsettings?api-version=2024-11-01" \
+  --query 'properties.SESSION_SECRET.status' -o tsv --only-show-errors)
+[[ "$secret_status" == Resolved ]] || { echo "Stop: the API SESSION_SECRET Key Vault reference was not verified as resolved."; exit 1; }
+echo "Azure access and session-secret reference verified."
+[[ "${DO_DEPLOY:-false}" == true ]] || exit 0
+
+check_api() {
+  local code
+  curl -fsS --connect-timeout 8 --max-time 15 "$api_url/health" | jq -e '.status == "ok" and .environment == "production"' >/dev/null || return 1
+  code=$(curl -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' "$api_url/api/auth/me") || return 1
+  [[ "$code" == 401 ]]
+}
+
+check_web() {
+  curl -fsS --connect-timeout 8 --max-time 15 "$web_url/login" | grep -Fq '<title>Generator Log</title>'
+}
+
+# Refuse to change an already unhealthy release. Reads do not create sessions or log entries.
+if ! check_api || ! check_web; then
+  echo "Stop: the pre-release production smoke checks did not pass."
+  exit 1
+fi
+scratch=$(mktemp -d "${RUNNER_TEMP}/generatorlog-rollback.XXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+# The existing wwwroot archives stay only on this ephemeral runner, never in
+# logs, Actions artifact storage, or Git. Abort unless both can be restored.
+token=$(az account get-access-token --query accessToken -o tsv --only-show-errors)
+for app in "$api" "$web"; do
+  curl -fsS --retry 1 --connect-timeout 10 --max-time 150 \
+    -H "Authorization: Bearer $token" \
+    "https://$app.scm.azurewebsites.net/api/zip/site/wwwroot/" \
+    -o "$scratch/$app.zip"
+  unzip -tq "$scratch/$app.zip" >/dev/null
+  unzip -p "$scratch/$app.zip" package.json | jq -e '.name | type == "string"' >/dev/null
+done
+unset token
+unzip -p "$scratch/$api.zip" dist/index.js >/dev/null
+unzip -p "$scratch/$web.zip" dist/index.html | grep -Fq '<title>Generator Log</title>'
+
+deploy() {
+  az webapp deploy -g "$rg" -n "$1" --src-path "$2" --type zip \
+    --clean true --restart true --track-status true --timeout 240000 \
+    --only-show-errors -o none
+}
+
+retry() {
+  local i
+  for i in {1..7}; do
+    if "$@"; then return 0; fi
+    sleep 10
+  done
+  return 1
+}
+
+check_new_api() {
+  local code
+  check_api || return 1
+  code=$(curl -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' "$api_url/api/api-keys/0/qrcode") || return 1
+  [[ "$code" == 404 ]]
+}
+
+check_new_web() {
+  check_web || return 1
+  curl -fsS --connect-timeout 8 --max-time 15 "$web_url/login" | grep -Fq "$entry"
+}
+
+entry=$(unzip -p "$release/generatorlog-web.zip" dist/index.html | sed -nE 's/.*src="(\/assets\/index-[A-Za-z0-9_-]+\.js)".*/\1/p')
+[[ -n "$entry" ]]
+api_changed=false
+web_changed=false
+rollback() {
+  local restored=true
+  if "$web_changed"; then deploy "$web" "$scratch/$web.zip" || restored=false; fi
+  if "$api_changed"; then deploy "$api" "$scratch/$api.zip" || restored=false; fi
+  if "$restored" && retry check_api && retry check_web; then
+    echo "Release failed; restored the previous application files and confirmed both endpoints."
+  else
+    echo "::error::Release and rollback checks failed. Inspect Azure deployment status."
+  fi
+  exit 1
+}
+
+api_changed=true
+deploy "$api" "$release/generatorlog-api.zip" && retry check_new_api || rollback
+web_changed=true
+deploy "$web" "$release/generatorlog-web.zip" && retry check_new_web && retry check_new_api || rollback
+echo "Both Azure apps published; live API, retired route, login page, and new frontend asset verified."
