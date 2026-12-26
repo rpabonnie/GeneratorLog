@@ -12,16 +12,20 @@ release="${RUNNER_TEMP:?}/generatorlog-release"
 
 # Inspect only application identity, start configuration, and Key Vault reference
 # status. Never retrieve secret values or publish credentials.
+subscription=$(az account show --query id -o tsv --only-show-errors)
+[[ "$subscription" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]] || { echo "Cannot verify Azure subscription"; exit 1; }
+expected_plan="/subscriptions/$subscription/resourceGroups/$rg/providers/Microsoft.Web/serverfarms/generatorlog-plan"
 for app in "$api" "$web"; do
-  plan=$(az webapp show -g "$rg" -n "$app" --query serverFarmId -o tsv --only-show-errors)
-  [[ "${plan##*/}" == generatorlog-plan ]] || { echo "Unexpected plan for $app"; exit 1; }
+  # CLI versions have returned two different names for the same ARM property.
+  plan=$(az webapp show -g "$rg" -n "$app" --query 'appServicePlanId || serverFarmId' -o tsv --only-show-errors)
+  [[ "${plan,,}" == "${expected_plan,,}" ]] || { echo "Unexpected or missing plan for $app"; exit 1; }
   host=$(az webapp show -g "$rg" -n "$app" --query defaultHostName -o tsv --only-show-errors)
   [[ "$host" == "$app.azurewebsites.net" ]] || { echo "Unexpected hostname for $app"; exit 1; }
 done
 api_id=$(az webapp show -g "$rg" -n "$api" --query id -o tsv --only-show-errors)
 secret_status=$(az rest --method get \
-  --url "https://management.azure.com${api_id}/config/configreferences/appsettings?api-version=2024-11-01" \
-  --query 'properties.SESSION_SECRET.status' -o tsv --only-show-errors)
+  --url "https://management.azure.com${api_id}/config/configreferences/appsettings/SESSION_SECRET?api-version=2024-11-01" \
+  --query 'properties.status' -o tsv --only-show-errors)
 [[ "$secret_status" == Resolved ]] || { echo "Stop: the API SESSION_SECRET Key Vault reference was not verified as resolved."; exit 1; }
 echo "Azure access and session-secret reference verified."
 [[ "${DO_DEPLOY:-false}" == true ]] || exit 0
