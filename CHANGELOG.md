@@ -8,10 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 This section back-fills the changes shipped since 1.0.0 that had not been recorded, plus the
-2026-07-24 security-audit remediation and the wind-down of the (never-merged) MCP exploration.
+2026-07-24 security-audit remediation, the wind-down of the (never-merged) MCP exploration,
+and the changes deployed December 26, 2026.
 It is not yet cut as a numbered release.
 
 ### Added
+- Restored the production GitHub Actions ZIP deploy with OIDC, production dependency audit, preflight, rollback archives, and post-deploy verification. Routine docs-only merges do not publish.
 - **Web authentication system**: user enrollment, login, logout, and `GET /api/auth/me`, with
   password hashing (scrypt, OWASP parameters) and database-backed sessions (HttpOnly cookies and
   bearer-token support).
@@ -34,7 +36,7 @@ It is not yet cut as a numbered release.
 
 ### Changed
 - **API key storage hardened**: hashing upgraded to scrypt; raw keys stored encrypted (AES-256-GCM)
-  for one-time retrieval/QR display rather than in plaintext.
+  in an earlier version; newly issued keys are now stored by hash only.
 - Dashboard/toggle now always read fresh generator data to avoid acting on stale in-memory values.
 - Node.js runtime aligned to 22 LTS for Azure App Service compatibility; major dependency versions
   upgraded (including Vite 8); Drizzle migrations re-baselined to a single clean baseline and
@@ -43,7 +45,6 @@ It is not yet cut as a numbered release.
 ### Removed
 - Unsigned Shortcut downloads, import QR codes, and their signed URLs. Existing
   API keys and the timer endpoint still work. New keys are stored by hash only.
-- GitHub Actions deployment workflow (deployment is now a documented manual zip-deploy).
 - Development seed script.
 - Unused `@fastify/static` dependency (was never imported; see Security).
 - **MCP server integration** — abandoned before merge. See [ADR 0008](docs/adr/0008-abandon-mcp-integration.md).
@@ -53,6 +54,9 @@ It is not yet cut as a numbered release.
   without a paid custom domain.
 
 ### Fixed
+- Sign-in now lands on the dashboard. New enrollment retains the profile setup step.
+- Run Log actions fit narrow screens without horizontal scrolling; delete confirmation remains in place.
+- Azure preflight validates the plan metadata and the session-secret reference and uses bounded retries for cold starts.
 - Preserve local start and end times when editing a generator run log.
 - Oil-change alert bugs: acting on stale generator data, and timezone inconsistency in
   months-since calculations.
