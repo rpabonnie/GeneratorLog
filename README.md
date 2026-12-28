@@ -10,7 +10,7 @@ A web service for tracking home power generator usage with automated maintenance
 
 Choose your deployment method:
 
-- **☁️ Cloud (Azure)**: [Cloud Deployment Guide](docs/deployment/cloud-deployment.md) - Free beta ($0/month), Production ($9-30/month)
+- **☁️ Cloud (Azure)**: [Cloud Deployment Guide](docs/deployment/cloud-deployment.md) - Current Azure deployment and release instructions
 - **🏠 Local Server**: [Local Deployment Guide](docs/deployment/local-deployment.md) - Self-hosted with Docker
 - **💻 Development**: See "Getting Started" section below
 
@@ -18,11 +18,11 @@ Choose your deployment method:
 
 ## Technology Stack
 
-- **Backend**: TypeScript + Node.js 25.6.1 + Fastify
+- **Backend**: TypeScript + Node.js 22 LTS + Fastify
 - **Frontend**: React + TypeScript + Vite
 - **Database**: PostgreSQL 16 (cloud or self-hosted)
 - **ORM**: Drizzle ORM + Zod validation
-- **Deployment**: Docker containers
+- **Deployment**: Azure App Service ZIP deploys, or local Docker Compose
 
 **Architecture Decisions**:
 - [ADR 0001](docs/adr/0001-typescript-nodejs-react-stack.md) - Technology Stack
@@ -38,7 +38,7 @@ Choose your deployment method:
 - ✅ Multi-user support (multiple users, each with their own generator)
 - ✅ Automated email maintenance reminders
 - ✅ Rate limiting (1 req/sec per API key/IP) - protects against brute force while allowing concurrent multi-user access
-- ✅ OWASP Top 10 security compliance
+- ✅ Password-based web sign-in, database-backed sessions, and dependency auditing (not a compliance certification)
 - ✅ Cloud deployment (Azure) or self-hosted options
 
 ---
@@ -47,16 +47,16 @@ Choose your deployment method:
 
 ### Cloud Deployment (Azure)
 
-**Beta Testing** (FREE):
+**Current deployment**:
 - Azure App Service F1 (Free tier)
 - Neon PostgreSQL (Free tier)
-- **Cost**: $0/month
+- App Service F1, Neon, and Brevo have free tiers subject to limits. Azure Key Vault operations are metered; check Azure Cost Management for actual charges.
 - [Full Cloud Deployment Guide →](docs/deployment/cloud-deployment.md)
 
 **Production**:
 - Azure App Service B1 or Container Instances
 - PostgreSQL (Neon Free or Azure managed)
-- **Cost**: $9-30/month
+- Paid services are optional alternatives, not required for the current setup.
 - [Full Cloud Deployment Guide →](docs/deployment/cloud-deployment.md)
 
 ### Local Server Deployment
@@ -72,7 +72,7 @@ Run on your own hardware with Docker:
 ## Prerequisites
 
 ### For Development
-- **Node.js 25.6.1** (use nvm: `nvm install 25.6.1`)
+- **Node.js and pnpm**: match the pins in [`.node-version`](.node-version) and [`package.json`](package.json).
 - **Docker** and **docker-compose**
 - **Git**
 
@@ -109,56 +109,18 @@ Run on your own hardware with Docker:
 
 ### Local Development
 
-#### Backend
+From the repository root, with a disposable local PostgreSQL database running:
 
-1. **Navigate to backend directory**:
-   ```bash
-   cd backend
-   ```
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+cp backend/.env.example backend/.env
+# Set DATABASE_URL and SESSION_SECRET in backend/.env before continuing.
+pnpm --filter generatorlog-backend db:migrate
+pnpm dev
+```
 
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Create environment file**:
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Run development server**:
-   ```bash
-   npm run dev
-   ```
-
-5. **Build for production**:
-   ```bash
-   npm run build
-   npm start
-   ```
-
-#### Frontend
-
-1. **Navigate to frontend directory**:
-   ```bash
-   cd frontend
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Run development server**:
-   ```bash
-   npm run dev
-   ```
-
-4. **Build for production**:
-   ```bash
-   npm run build
-   npm run preview
-   ```
+Use `pnpm build` to build both packages. See [backend setup](backend/README.md) for migrations and testing.
 
 ## Testing & TDD
 
@@ -199,7 +161,7 @@ This project follows a **minimal dependencies** approach:
 - Only add libraries when writing the code would take significant effort
 - Prefer built-in features over third-party packages
 - Generate custom code for simple tasks (rate limiting, validation)
-- Current backend dependencies: `fastify`, `pg`, `dotenv` (core only)
+- See [the backend manifest](backend/package.json) for current dependencies and the root lockfile for resolved versions.
 
 ### Code Quality Standards
 
@@ -377,10 +339,7 @@ Create `backend/.env` from `backend/.env.example`:
 - `SMTP_PASSWORD`: SMTP password
 - `SMTP_FROM`: From address for emails
 
-**OAuth2 Configuration** (for web UI authentication):
-- `OAUTH_CLIENT_ID`: OAuth provider client ID
-- `OAUTH_CLIENT_SECRET`: OAuth provider client secret
-- `OAUTH_REDIRECT_URI`: OAuth callback URL
+Web sign-in uses an app password plus a database-backed session. The timer API key is separate from the web session.
 
 ### Frontend Configuration
 
@@ -457,27 +416,11 @@ Ray Pabonnie
 
 ---
 
-## Development Roadmap
+## Current behavior and agent integration
 
-### ✅ Completed
-- [x] Technology stack selection (TypeScript + Fastify + PostgreSQL)
-- [x] Docker containerization
-- [x] Database architecture decision
-- [x] Environment configuration
-- [x] Cloud and local deployment guides
-- [x] Database schema and migrations (Drizzle ORM)
-- [x] API key authentication
-- [x] Rate limiting middleware (1 req/sec)
-- [x] Generator toggle endpoint
-- [x] Maintenance calculations (hours/months since oil change)
-- [x] Comprehensive test suite (25 tests, TDD approach)
+- Signing in opens the dashboard; new-user enrollment still opens Profile for setup.
+- Run Log exposes Edit and Delete on narrow screens without horizontal scrolling. Delete still asks for confirmation.
+- iPhone Shortcuts use manual setup only. The toggle records runtime; it cannot start or stop the physical generator.
+- There is no shipped MCP server, agent connector, or delegated agent OAuth. [ADR 0008](docs/adr/0008-abandon-mcp-integration.md) explains the earlier, unmerged experiment. A future connector should use separate scoped status/start/stop and maintenance operations rather than handing an agent the existing toggle API key.
 
-### 🚧 In Progress
-- [ ] Web dashboard UI
-- [ ] Email notification service
-
-### 📋 Planned
-- [ ] OAuth2 for web interface
-- [ ] User management endpoints
-- [ ] Generator usage analytics
-- [ ] Maintenance reminder scheduling
+See the [changelog](CHANGELOG.md) for release changes and the [Azure runbook](docs/deployment/cloud-deployment.md) for publishing.
