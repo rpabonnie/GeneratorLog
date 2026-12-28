@@ -16,7 +16,7 @@ Track when a home power generator is started and stopped, calculate running hour
 
 ### Core Features
 - **API Endpoint**: Single toggle endpoint for starting/stopping generator tracking (authenticated via API key)
-- **iOS Integration**: Shortcuts app integration for quick start/stop via iPhone button
+- **iOS Integration**: Manually configured Shortcuts record timer state; no downloadable Shortcut files
 - **Web Interface**: Dashboard for:
   - Configuring generator parameters
   - Managing API keys (create, reset)
@@ -24,14 +24,14 @@ Track when a home power generator is started and stopped, calculate running hour
   - Viewing usage history and statistics
 - **Multi-user Support**: Multiple users with their own generators
 - **Email Notifications**: Automated maintenance reminders
-- **Security**: Rate limiting (1 req/sec), OAuth2, API key validation, security logging per OWASP Top 10
+- **Security**: Rate limiting (1 req/sec), app sessions, API key validation, security logging per OWASP Top 10
 
 ### Technical Requirements
 - **Deployment**: Docker image for easy deployment to any Docker cloud or local repository
 - **Data Persistence**: Survives container restarts/updates
 - **Rate Limiting**: Maximum 1 API call per second
 - **Security Logging**: Log all incorrect API key attempts with alerts
-- **Authentication**: API keys for device calls, OAuth2 for web interface
+- **Authentication**: API keys for device calls, app passwords and server-side sessions for web sign-in
 - **MVP Scope**: Single generator per user
 - **Minimal Dependencies**: Prefer generated code over external libraries
 - **Code Quality**: Concise, self-documenting code to minimize token usage and comments
@@ -49,7 +49,7 @@ Track when a home power generator is started and stopped, calculate running hour
 - Local development uses Docker Compose with PostgreSQL
 
 **Deployment Targets**:
-1. **Cloud (Beta)**: Azure App Service F1 Free + Neon PostgreSQL Free ($0/month)
+1. **Cloud (current)**: Azure App Service F1 + Neon Free, subject to limits; Key Vault operations are metered
 2. **Cloud (Production)**: Azure App Service B1 + Neon/Azure PostgreSQL ($13-30/month)
 3. **Local Server**: Docker container + user-provided PostgreSQL (self-hosted)
 
@@ -71,11 +71,6 @@ SMTP_USER=user@example.com
 SMTP_PASSWORD=password
 SMTP_FROM=noreply@generatorlog.com
 
-# OAuth2 configuration (for web interface)
-OAUTH_CLIENT_ID=your-client-id
-OAUTH_CLIENT_SECRET=your-client-secret
-OAUTH_REDIRECT_URI=https://your-domain.com/auth/callback
-
 # Session secrets
 SESSION_SECRET=random-secret-key
 ```
@@ -84,7 +79,7 @@ SESSION_SECRET=random-secret-key
 - ~~Database persistence strategy outside Docker containers~~ ✅ RESOLVED (PostgreSQL, see ADR 0002)
 - ~~Single vs multi-container Docker architecture~~ ✅ RESOLVED (Single container + managed DB)
 - iOS Shortcuts are configured manually; do not bring back downloadable Shortcut files or import QR codes.
-- OAuth2 implementation approach
+- No delegated OAuth/MCP is deployed; see ADR 0008 for prior work.
 
 ## Repository Status
 
@@ -162,7 +157,7 @@ If using **.NET/C#**:
 - **Only external packages**: Npgsql, Dapper (optional)
 
 If using **TypeScript/Node.js** (SELECTED):
-- Node.js 25.6.1
+- Node.js 22 LTS, pinned in `.node-version`
 - Fastify (not Express or Next.js)
 - `pg` client for PostgreSQL
 - Drizzle ORM (lightweight, type-safe, minimal abstraction)

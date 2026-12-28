@@ -1,6 +1,6 @@
 # Cloud Deployment Guide (Azure)
 
-This guide covers deploying GeneratorLog to Microsoft Azure using the free tier for beta testing and cost-effective production deployment options.
+This guide describes the existing two-app Azure setup, the routine GitHub release, and manual setup for new environments.
 
 ---
 
@@ -17,7 +17,7 @@ This guide covers deploying GeneratorLog to Microsoft Azure using the free tier 
 **Cross-origin cookies**: Because frontend and backend are on different subdomains, session cookies are set with `SameSite=None; Secure` in production. This is enforced in `backend/src/services/session.ts` and requires HTTPS on both sides (Azure provides this automatically).
 
 **Cost Estimates**:
-- **Beta (3-10 users)**: $0/month (both on App Service F1 + Neon PostgreSQL Free) — F1 plan supports multiple apps
+- **Current compute/database tiers:** App Service F1 can host both apps and Neon offers a free PostgreSQL tier, subject to each service’s limits. Key Vault operations are metered separately, and paid resources or excess usage can incur charges. Check actual spend in Azure Cost Management; the repository cannot verify a $0 bill.
 - **Production (10-100 users)**: $9-30/month depending on tier
 
 ---
@@ -26,12 +26,18 @@ This guide covers deploying GeneratorLog to Microsoft Azure using the free tier 
 
 1. **Azure Account**: Create at [portal.azure.com](https://portal.azure.com)
 2. **Azure CLI**: Install from [docs.microsoft.com/cli/azure/install-azure-cli](https://docs.microsoft.com/cli/azure/install-azure-cli)
-3. **Node.js + pnpm**: Node.js 22+ and pnpm for building the project locally before deployment
+3. **Node.js + pnpm**: Use the exact Node version in [`.node-version`](../../.node-version) and the pnpm pin in [`package.json`](../../package.json); Azure uses Node 22 LTS.
 4. **Neon Account** (optional): Create at [neon.tech](https://neon.tech) for free PostgreSQL database
 
 ---
 
-## Publishing Sequence (Quick Reference)
+## Routine production releases
+
+In GitHub **Actions → GeneratorLog Azure production → Run workflow**, select `main`. With **Publish to both production apps** off (the default), the workflow checks Azure access and readiness without deploying. Turn it on only for an intended release. The `azure-production` environment may require a GitHub reviewer. It authenticates to Azure using GitHub OIDC, without a publish-profile password; the deploy identity should have Website Contributor only on the two target apps.
+
+The [workflow](../../.github/workflows/azure-production.yml) audits production dependencies and builds workspace-lockfile-pinned ZIPs. Its [release script](../../scripts/deploy-azure.sh) checks the target plan, verifies that the session-secret Key Vault reference resolves without reading its value, and captures both rollback archives before publishing. It deploys the API then the frontend, retries health probes for F1 cold starts, and attempts to restore the prior archives if verification fails. Check the GitHub run summary, [API health](https://generatorlog-api.azurewebsites.net/health), and the [live web app](https://generatorlog.azurewebsites.net/) after publishing. Ordinary commits, including docs-only changes, do not release to Azure. Changes to the production workflow file on `main` itself are an exception.
+
+## Manual publishing (fallback or new installations)
 
 Condensed checklist for routine re-deploys once infrastructure exists. Full details: backend in
 [Step 4](#step-4-deploy-backend-to-generatorlog-api), frontend in [Step 5](#step-5-deploy-frontend-to-generatorlog).
@@ -57,11 +63,11 @@ verify that the login page and a direct SPA route load.
 **Notes**:
 - Deploy backend before frontend when an API change is involved.
 - F1 tier has no Always-On: the first request after idle cold-starts (~10–30 s) — a slow first `curl` is normal.
-- No CI/CD pipeline exists yet (`.github/workflows/` is empty); this manual sequence is the publishing process. Automating it via GitHub Actions is documented future work.
+- Use the GitHub workflow above for routine production releases; use manual ZIP deploy for new installations or a deliberate fallback.
 
 ---
 
-## Option 1: Beta Deployment (Free Tier) - $0/month
+## Option 1: App Service F1 Deployment
 
 ### Step 1: Create Neon PostgreSQL Database (Free)
 
@@ -71,7 +77,7 @@ verify that the login page and a direct SPA route load.
 4. Configure:
    - **Project name**: generatorlog
    - **Region**: Choose closest to your users (e.g., US East, EU West)
-   - **PostgreSQL version**: 16 (latest)
+   - **PostgreSQL version**: 16 (matches local development)
 5. Click "Create Project"
 6. Copy the connection string (looks like `postgresql://user:password@host/dbname`)
 
@@ -611,11 +617,9 @@ See Azure documentation for auto-scale rules.
 
 ## Cost Optimization Tips
 
-1. **Use Free Tier for Beta**: F1 App Service (single plan, two apps) + Neon free tier = $0/month
-2. **Start Small**: B1 App Service is sufficient for 10-100 users
-3. **Monitor Database Usage**: Neon free tier has 0.5GB limit
-4. **Use Managed Identity**: Avoids Key Vault costs for simple deployments
-5. **Regional Choices**: Some regions are cheaper (e.g., East US vs West Europe)
+1. Use App Service F1 and Neon Free where their quotas are sufficient.
+2. Check Azure Cost Management for Key Vault operations or any other metered use. Managed identity controls access; it does not remove Key Vault charges.
+3. Check current provider quotas before changing plans. Application Insights, upgrades, and additional resources are optional and can incur charges.
 
 ---
 
@@ -687,15 +691,9 @@ If app settings show `@Microsoft.KeyVault(...)` literally instead of the secret 
 
 ---
 
-## Next Steps
+## Optional infrastructure changes
 
-1. Configure email (SMTP) for maintenance reminders — add SmtpUser/SmtpPassword to Key Vault
-2. Set up OAuth2 for web interface authentication
-3. Configure custom domain and SSL certificate
-4. Set up CI/CD pipeline with GitHub Actions
-5. Implement monitoring and alerting
-
----
+Treat custom domains, paid tiers, or telemetry as separate decisions. For routine releases use the GitHub workflow above; do not recreate resources for a code or documentation update.
 
 ## References
 
