@@ -15,15 +15,15 @@ TypeScript backend API for GeneratorLog using Fastify and Drizzle ORM.
 
 ### Prerequisites
 
-- Node.js 24+
+- Node.js as pinned in [`.node-version`](../.node-version) (22 LTS)
 - PostgreSQL 16+
-- pnpm (or npm)
+- pnpm as pinned in the root [`package.json`](../package.json)
 
 ### Setup
 
 ```bash
 # Install dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
 # Set up environment variables
 cp .env.example .env
@@ -56,39 +56,9 @@ pnpm test <filename>
 
 All tests follow TDD principles and use Vitest.
 
-#### API Testing with Seed Data
+#### API Testing with a Disposable Database
 
-To test the API endpoints without building the frontend:
-
-1. **Seed test data** (creates user, generator, and API key):
-   ```bash
-   pnpm db:seed
-   ```
-
-   This creates:
-   - Test user: `test@example.com`
-   - Test generator with realistic data (125.5 hours, maintenance due)
-   - Valid API key (64-char hex string, displayed in output)
-   - 5 historical usage log entries
-
-2. **Start development server**:
-   ```bash
-   pnpm dev
-   ```
-
-3. **Test with Postman**:
-   - Import collection from `docs/postman/GeneratorLog.postman_collection.json`
-   - Update the `apiKey` variable with the key from seed output
-   - Run requests: health check → start generator → stop generator
-
-4. **Test with cURL**:
-   ```bash
-   export API_KEY="your-key-from-seed"
-   curl -X POST http://localhost:3000/api/generator/toggle \
-     -H "x-api-key: $API_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"generatorId": 1}' | jq
-   ```
+Use a disposable local database only. Start the backend and frontend, enroll a test user, configure a test generator, and create a test API key under **API Keys**. Check `GET /health` first; follow the manual setup shown in the UI to test the timer on the test generator. Do not run integration tests or create dummy logs in production.
 
 **Detailed guides**:
 - [Database Setup & Testing](../docs/testing/database-setup-and-testing.md)
@@ -98,7 +68,7 @@ To test the API endpoints without building the frontend:
 
 ### Schema
 
-- **users**: User accounts (email, OAuth info)
+- **users**: User accounts (email and password hash)
 - **generators**: Generator records (name, hours, running state)
 - **usage_logs**: Historical usage tracking (start, end, duration)
 - **api_keys**: API authentication keys
@@ -112,9 +82,6 @@ pnpm db:generate
 # Apply migrations
 pnpm db:migrate
 
-# Seed test data (user, generator, API key)
-pnpm db:seed
-
 # Push schema directly to database (dev only)
 pnpm db:push
 
@@ -126,7 +93,7 @@ pnpm db:studio
 
 ### POST /api/generator/toggle
 
-Toggle generator on/off state.
+Toggle runtime tracking, not the physical generator.
 
 **Headers:**
 - `x-api-key`: Your API key (required)
@@ -227,7 +194,6 @@ backend/
 ├── drizzle/                # Database migrations
 └── scripts/
     ├── migrate.ts          # Migration runner
-    └── seed.ts             # Test data seeder
 ```
 
 ## Architecture
